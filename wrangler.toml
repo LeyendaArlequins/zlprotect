@@ -10,7 +10,7 @@ run_worker_first = ["/admin/*", "/v1/*", "/health"]
 [[d1_databases]]
 binding = "DB"
 database_name = "zlprotect"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "168f8a49-ccc6-4d48-bf66-e723a9ba8575"
 migrations_dir = "migrations"
 
 [vars]

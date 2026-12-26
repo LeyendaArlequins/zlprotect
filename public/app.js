@@ -1,6 +1,7 @@
 const $ = (selector) => document.querySelector(selector);
-const tokenKey = "zlprotect.admin.token";
-let adminToken = localStorage.getItem(tokenKey) || "";
+let authenticated = false;
+let eventsSocket = null;
+let signupMode = false;
 let scripts = [];
 let editingId = null;
 let licenseScriptId = null;
@@ -19,9 +20,9 @@ async function api(path, options = {}) {
     ...options,
     headers: {
       "content-type": "application/json",
-      ...(adminToken ? { authorization: `Bearer ${adminToken}` } : {}),
       ...(options.headers || {}),
     },
+    credentials: "same-origin",
   });
   let data;
   const text = await response.text();
@@ -105,20 +106,34 @@ async function loadScripts() {
   renderScripts();
 }
 
-async function connect(token, showError = true) {
-  adminToken = token.trim();
-  if (!adminToken) return;
+async function connect(showError = true) {
   try {
+    await api("/auth/me");
+    authenticated = true;
     await loadScripts();
-    localStorage.setItem(tokenKey, adminToken);
-    $("#loginError").textContent = "";
     setConnected(true);
+    openEventsSocket();
+    $("#loginError").textContent = "";
   } catch (error) {
-    adminToken = "";
-    localStorage.removeItem(tokenKey);
-    if (showError) $("#loginError").textContent = error.message === "unauthorized" ? "Token no válido. Comprueba ADMIN_TOKEN." : `No se pudo conectar: ${error.message}`;
+    authenticated = false;
     setConnected(false);
+    if (showError && error.message !== "unauthorized") $("#loginError").textContent = `No se pudo conectar: ${error.message}`;
   }
+}
+
+function openEventsSocket() {
+  if (eventsSocket && eventsSocket.readyState <= 1) return;
+  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  eventsSocket = new WebSocket(`${protocol}//${location.host}/ws`);
+  eventsSocket.addEventListener("message", async (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      if (data.type === "scripts_changed") await loadScripts();
+    } catch {}
+  });
+  eventsSocket.addEventListener("close", () => {
+    if (authenticated) setTimeout(openEventsSocket, 3000);
+  });
 }
 
 function openModal(id) { $(`#${id}`).hidden = false; }
@@ -191,11 +206,35 @@ async function loadLicenses() {
   }
 }
 
-$("#loginForm").addEventListener("submit", (event) => { event.preventDefault(); connect($("#adminToken").value); });
+$("#loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const email = $("#accountEmail").value.trim();
+  const password = $("#accountPassword").value;
+  $("#loginError").textContent = "";
+  try {
+    await api(signupMode ? "/auth/register" : "/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
+    await connect();
+  } catch (error) {
+    const messages = { invalid_credentials: "Correo o contraseña incorrectos.", email_already_registered: "Ese correo ya tiene una cuenta.", invalid_registration: "Usa un correo válido y una contraseña de al menos 10 caracteres." };
+    $("#loginError").textContent = messages[error.message] || `No se pudo iniciar sesión: ${error.message}`;
+  }
+});
+$("#authModeBtn").addEventListener("click", () => {
+  signupMode = !signupMode;
+  $("#loginSubmit").innerHTML = signupMode ? 'Crear cuenta <span>→</span>' : 'Iniciar sesión <span>→</span>';
+  $("#authModeBtn").textContent = signupMode ? "¿Ya tienes cuenta? Iniciar sesión" : "¿No tienes cuenta? Crear cuenta";
+  $("#accountPassword").autocomplete = signupMode ? "new-password" : "current-password";
+  $("#loginError").textContent = "";
+});
 $("#newScriptBtn").addEventListener("click", () => openEditor());
 $("#emptyCreateBtn").addEventListener("click", () => openEditor());
 $("#searchInput").addEventListener("input", renderScripts);
-$("#logoutBtn").addEventListener("click", () => { localStorage.removeItem(tokenKey); adminToken = ""; scripts = []; setConnected(false); $("#adminToken").value = ""; });
+$("#logoutBtn").addEventListener("click", async () => {
+  try { await api("/auth/logout", { method: "POST", body: "{}" }); } catch {}
+  authenticated = false; scripts = [];
+  if (eventsSocket) eventsSocket.close(); eventsSocket = null;
+  setConnected(false); $("#accountPassword").value = "";
+});
 $("#scriptForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = $("#scriptName").value.trim();
@@ -226,4 +265,4 @@ document.querySelectorAll("[data-close]").forEach((button) => button.addEventLis
 document.querySelectorAll(".modal-backdrop").forEach((backdrop) => backdrop.addEventListener("click", (event) => { if (event.target === backdrop) closeModal(backdrop.id); }));
 document.addEventListener("keydown", (event) => { if (event.key === "Escape") document.querySelectorAll(".modal-backdrop:not([hidden])").forEach((modal) => closeModal(modal.id)); });
 
-if (adminToken) connect(adminToken, false); else setConnected(false);
+connect(false);

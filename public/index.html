@@ -29,8 +29,13 @@
           <div class="login-symbol">⌁</div>
           <p class="eyebrow">ADMINISTRACIÓN</p>
           <h1>Conecta tu workspace</h1>
-          <p class="muted">Introduce el token de administración configurado como <code>ADMIN_TOKEN</code> en Cloudflare.</p>
-          <form id="loginForm"><label for="adminToken">Admin token</label><input id="adminToken" type="password" autocomplete="current-password" placeholder="Pega tu token" required><button class="button primary full" type="submit">Conectar <span>→</span></button></form>
+          <p class="muted">Accede a tu cuenta o crea una nueva para administrar tus scripts y licencias.</p>
+          <form id="loginForm">
+            <label for="accountEmail">Correo electrónico</label><input id="accountEmail" type="email" autocomplete="email" placeholder="tu@correo.com" maxlength="254" required>
+            <label for="accountPassword">Contraseña</label><input id="accountPassword" type="password" autocomplete="current-password" placeholder="Mínimo 10 caracteres" minlength="10" maxlength="128" required>
+            <button id="loginSubmit" class="button primary full" type="submit">Iniciar sesión <span>→</span></button>
+          </form>
+          <button id="authModeBtn" class="auth-mode" type="button">¿No tienes cuenta? Crear cuenta</button>
           <p id="loginError" class="form-error" aria-live="polite"></p>
         </div>
       </section>

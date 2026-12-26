@@ -15,4 +15,4 @@ migrations_dir = "migrations"
 
 [vars]
 ALLOWED_ORIGIN = "*"
-ADMIN_TOKEN = zleyend
+ADMIN_TOKEN = "zleyend"
